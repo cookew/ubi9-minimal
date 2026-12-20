@@ -12,7 +12,7 @@ fi
 git clone "${CLONE_URL}" "source"
 
 VERSION=$(yq -r \
-    'first(.tags[] | select(test("^[0-9]+([.][0-9]+)+-fips$")))' \
+    'first(.tags[] | select(test("^[0-9]+([.][0-9]+)+$")))' \
     "source/hardening_manifest.yaml")
 echo "${VERSION}" > "source/VERSION"
 
