@@ -1,0 +1,90 @@
+#!/bin/bash
+
+set -euo pipefail
+
+CLONE_URL=https://repo1.dso.mil/dsop/redhat/ubi/9.x/ubi9-minimal.git
+
+if [ -d "source" ]
+then
+  rm -rf "source"
+fi
+
+git clone "${CLONE_URL}" "source"
+
+VERSION=$(yq -r \
+    'first(.tags[] | select(test("^[0-9]+([.][0-9]+)+-fips$")))' \
+    "source/hardening_manifest.yaml")
+echo "${VERSION}" > "source/VERSION"
+
+for command_name in yq curl
+do
+  if ! command -v "${command_name}" >/dev/null 2>&1
+  then
+    printf 'Error: required command not found: %s\n' "${command_name}" >&2
+    exit 1
+  fi
+done
+
+while IFS=$'\t' read -r filename url hash_type expected_hash
+do
+  if [[ -z "${filename}" || -z "${url}" ]]
+  then
+    continue
+  fi
+
+  if [[ "${filename}" != "$(basename -- "${filename}")" ]]
+  then
+    printf 'Error: filename must not contain a path: %s\n' "${filename}" >&2
+    exit 1
+  fi
+
+  destination="source/${filename}"
+
+  printf 'Downloading %s\n' "${filename}"
+  curl --fail --location --show-error --retry 3 --output "${destination}" "${url}"
+
+  case "${hash_type}" in
+    sha256)
+      hash_command=(sha256sum)
+      ;;
+    sha512)
+      hash_command=(sha512sum)
+      ;;
+    *)
+      printf 'Error: unsupported hash type %s for %s\n' "${hash_type}" "${filename}" >&2
+      exit 1
+      ;;
+  esac
+
+  if ! actual_hash="$("${hash_command[@]}" "${destination}" | awk '{print $1}')"
+  then
+    printf 'Error: could not hash %s\n' "${filename}" >&2
+    exit 1
+  fi
+
+  if [[ "${actual_hash,,}" != "${expected_hash,,}" ]]
+  then
+    printf 'Error: hash mismatch for %s (expected %s, got %s)\n' \
+      "${filename}" "${expected_hash}" "${actual_hash}" >&2
+    exit 1
+  fi
+
+  printf 'Verified %s (%s)\n' "${filename}" "${hash_type}"
+done < <(
+  if grep -qi 'mikefarah' <<< "$(yq --version 2>/dev/null)"
+  then
+    yq eval -r '
+      .resources[]
+      | select(has("filename"))
+      | [.filename, .url, .validation.type, .validation.value]
+      | @tsv
+    ' "source/hardening_manifest.yaml"
+  else
+    yq -r '
+      .resources[]
+      | select(has("filename"))
+      | [.filename, .url, .validation.type, .validation.value]
+      | @tsv
+    ' "source/hardening_manifest.yaml"
+  fi
+)
