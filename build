@@ -11,7 +11,6 @@ fi
 
 git clone "${CLONE_URL}" "source"
 
-
 for command_name in yq curl grep
 do
   if ! command -v "${command_name}" >/dev/null 2>&1
