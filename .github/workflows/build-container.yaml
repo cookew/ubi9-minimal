@@ -113,7 +113,7 @@ jobs:
         scanners: vuln,config
         skip-setup-trivy: true
         template: "@${{ github.workspace }}/trivy-html.tpl"
-        trivyignores: .trivyignore.yaml
+        # trivyignores: .trivyignore.yaml
 
     - name: Upload Trivy HTML report
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -134,7 +134,7 @@ jobs:
         output: ${{ github.workspace }}/trivy-report.txt
         scanners: vuln,secret,config
         skip-setup-trivy: true
-        trivyignores: .trivyignore.yaml
+        # trivyignores: .trivyignore.yaml
 
     - name: Scan image with Trivy and fail pipeline if vulnerabilities are found
       id: trivy
@@ -149,7 +149,7 @@ jobs:
         scanners: vuln,secret,config
         severity: CRITICAL
         skip-setup-trivy: true
-        trivyignores: .trivyignore.yaml
+        # trivyignores: .trivyignore.yaml
 
     - name: Should we push
       id: should-push
